@@ -253,6 +253,8 @@
     $('#reveal-at').value = toLocalInput(state.revealAt);
     $('#enabled').checked = !!state.enabled;
     $('#message').value = state.message || '';
+    $('#wa-number').value = state.waNumber ? '+' + state.waNumber : '';
+    $('#wa-name').value = state.waName || '';
   }
   $('#sched-form').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -262,7 +264,7 @@
     if (enabled && pass === 0 && !(await confirmBox('Belum ada yang lolos', 'Jadwal tetap disimpan, tapi belum ada nama yang ditandai lolos. Lanjutkan?', 'Simpan'))) return;
     const iso = fromLocalInput(v);
     if (enabled && iso && Date.parse(iso) <= Date.now() + offset && !(await confirmBox('Waktu sudah lewat', 'Waktu yang dipilih sudah lewat, jadi pengumuman akan langsung terbuka untuk semua pengunjung. Lanjutkan?', 'Buka sekarang', true))) return;
-    if (await act({ action: 'settings', revealAt: iso, enabled, message: $('#message').value }, 'Jadwal disimpan.')) fillSchedule();
+    if (await act({ action: 'settings', revealAt: iso, enabled, message: $('#message').value, waNumber: $('#wa-number').value, waName: $('#wa-name').value }, 'Jadwal disimpan.')) fillSchedule();
   });
   $('#replay').addEventListener('click', async () => {
     if (await confirmBox('Tampilkan ulang animasi?', 'Semua pengunjung yang sudah melihat animasi akan melihatnya lagi saat membuka halaman Pengumuman.', 'Ya, tampilkan ulang', true)) act({ action: 'replay' }, 'Animasi akan tampil ulang ke semua pengunjung.');

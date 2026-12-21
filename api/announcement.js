@@ -35,6 +35,7 @@ function publicLive(s, serverNow, preview) {
     revealId: `${s.revealAt || 'x'}#${s.revealVersion}`,
     serverNow,
     message: s.message || '',
+    contact: { wa: s.waNumber || '', name: s.waName || '' },
     accepted: s.candidates.filter((c) => c.passed).map((c) => ({ name: c.name, division: c.division || '' }))
   };
 }
