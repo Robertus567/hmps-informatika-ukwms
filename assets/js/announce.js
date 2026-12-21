@@ -14,6 +14,10 @@
   const fmtTime = (d) => d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }).replace(':', '.');
   const now = () => Date.now() + offset;
   const ICON_CAL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
+  // Sound cues (assets/js/sfx.js); every call is a no-op if the script or audio is unavailable.
+  const S = new Proxy({}, { get: (_, k) => (...a) => { try { const f = window.SFX && window.SFX[k]; if (typeof f === 'function') return f.apply(window.SFX, a); } catch (e) {} } });
+  const ICON_SND_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
+  const ICON_SND_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="m17 9 5 6M22 9l-5 6"/></svg>';
   const ICON_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
 
   async function load() {
@@ -24,25 +28,23 @@
     return d;
   }
 
-  function afterLoader(fn) {
-    if (document.documentElement.classList.contains('is-ready')) fn();
-    else document.addEventListener('site:ready', fn, { once: true });
+  // Drop the site loader at once so the reveal overlay is the first thing the visitor sees.
+  function skipLoader() {
+    document.documentElement.classList.add('is-ready');
+    const l = document.querySelector('.loader');
+    if (l) l.hidden = true;
   }
 
   function render(d) {
     clearInterval(tickTimer);
     if (d.status === 'live') {
       if (isPreview) showPreviewFlag();
-      const key = 'hmpsinf26:reveal-seen:' + d.revealId;
-      let seen = false;
-      try { seen = !!localStorage.getItem(key); } catch (e) {}
-      if ((isPreview || !seen) && d.accepted && d.accepted.length) {
-        // Keep the names hidden until the animation has revealed them.
-        main.innerHTML = roomShell('<p class="room__sub">Membuka pengumuman…</p>');
-        afterLoader(() => playReveal(d, () => {
-          renderResults(d); // rendered behind the overlay, visible once it closes
-          if (!isPreview) try { localStorage.setItem(key, '1'); } catch (e) {}
-        }));
+      if (d.accepted && d.accepted.length) {
+        // Surprise gate: one tap opens the reveal. That tap is also the user gesture browsers
+        // require before audio may play, so the animation has sound from its very first second.
+        // Names stay hidden until the animation has revealed them.
+        renderGate(d);
+        skipLoader();
       } else {
         renderResults(d);
       }
@@ -59,6 +61,28 @@
     f.className = 'preview-flag';
     f.textContent = 'Mode preview admin — pengunjung belum melihat ini';
     document.body.appendChild(f);
+  }
+
+  /* ---------- Gate: "Buka Pengumuman" ---------- */
+  function renderGate(d) {
+    const ICON_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>';
+    main.innerHTML = roomShell(`
+      <p class="room__sub">Hasil wawancara anggota baru HMPS Informatika sudah bisa dibuka.</p>
+      <div class="gate">
+        <div class="gate__bito" aria-hidden="true">${window.Bito ? Bito.svg('is-happy is-waving') : ''}</div>
+        <button type="button" class="btn btn--light gate__btn" data-open>${ICON_PLAY}<span>Buka Pengumuman</span></button>
+        <p class="gate__hint">${ICON_SND_ON}<span>Nyalakan suaramu biar makin seru</span></p>
+      </div>`);
+    main.querySelector('.room').classList.add('room--gate');
+    document.body.classList.add('gate-on'); // hides the corner buddy so it doesn't cover the button
+    const btn = main.querySelector('[data-open]');
+    btn.addEventListener('click', () => {
+      btn.disabled = true;
+      document.body.classList.remove('gate-on');
+      if (window.SFX) SFX.unlock(); // inside the tap, so the browser allows audio
+      playReveal(d, () => renderResults(d)); // results render behind the overlay, visible once it closes
+    }, { once: true });
+    btn.focus({ preventScroll: true });
   }
 
   /* ---------- Waiting room ---------- */
@@ -117,6 +141,61 @@
     }).catch(() => setTimeout(poll, 3000));
   }
 
+  /* ---------- WhatsApp confirmation ---------- */
+  const ICON_WA = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .1-1.2c0-.1-.2-.2-.4-.3z"/></svg>';
+  function waLink(contact, name) {
+    const who = (contact.name || '').replace(/\s*\(.*?\)\s*/g, ' ').trim();
+    const text = `Halo ${who ? 'Kak ' + who : 'Kak'}, saya ${name || '[nama lengkap]'} dinyatakan lolos sebagai anggota baru HMPS Informatika (HMPSINF26). Saya ingin mengonfirmasi keikutsertaan saya. Terima kasih!`;
+    // With a number: straight to the committee chat. Without: WhatsApp opens and the visitor picks the contact.
+    return `https://wa.me/${contact.wa ? encodeURIComponent(contact.wa) : ''}?text=${encodeURIComponent(text)}`;
+  }
+  function confirmCard(d) {
+    const list = d.accepted || [];
+    if (!list.length) return '';
+    const c = d.contact || { wa: '', name: '' };
+    return `<div class="confirm-card rv" id="konfirmasi">
+        <div class="confirm-card__text">
+          <span class="confirm-card__kicker">UNTUK YANG LOLOS</span>
+          <h3>Konfirmasi ke panitia</h3>
+          <p>${c.wa
+            ? `Pilih namamu, lalu tekan tombol di bawah. WhatsApp akan terbuka dengan pesan konfirmasi yang sudah terisi${c.name ? ` untuk <b>${esc(c.name)}</b>` : ''}, tinggal kirim.`
+            : 'Pilih namamu, lalu tekan tombol di bawah. WhatsApp akan terbuka dengan pesan konfirmasi yang sudah terisi. Pilih kontak panitia HMPS, lalu kirim.'}</p>
+        </div>
+        <div class="confirm-card__form">
+          <label class="sr-only" for="confirm-name">Pilih namamu</label>
+          <select id="confirm-name" class="confirm-card__select">
+            <option value="">Pilih namamu…</option>
+            ${list.map((p) => `<option>${esc(p.name)}</option>`).join('')}
+          </select>
+          <a class="btn confirm-card__btn" href="${esc(waLink(c, ''))}" target="_blank" rel="noopener" data-wa aria-disabled="true">${ICON_WA}<span>Konfirmasi via WhatsApp</span></a>
+          <small data-wa-hint>Pilih namamu dulu ya.</small>
+        </div>
+      </div>`;
+  }
+  function wireConfirm(d) {
+    const sel = main.querySelector('#confirm-name'), btn = main.querySelector('[data-wa]'), hint = main.querySelector('[data-wa-hint]');
+    if (!sel || !btn) return;
+    const sync = () => {
+      const ok = !!sel.value;
+      btn.href = waLink(d.contact || { wa: '', name: '' }, sel.value);
+      btn.setAttribute('aria-disabled', String(!ok));
+      hint.textContent = ok ? `Pesan akan dikirim atas nama ${sel.value}.` : 'Pilih namamu dulu ya.';
+    };
+    sel.addEventListener('change', sync);
+    btn.addEventListener('click', (e) => {
+      if (!sel.value) { e.preventDefault(); sel.focus(); hint.classList.remove('shake'); void hint.offsetWidth; hint.classList.add('shake'); }
+    });
+    sync();
+  }
+  function goConfirm() {
+    const el = document.getElementById('konfirmasi');
+    if (!el) return;
+    el.querySelectorAll('.rv').forEach((r) => r.classList.add('in'));
+    el.classList.add('in', 'pulse');
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(() => { const s = el.querySelector('select'); if (s) s.focus({ preventScroll: true }); }, 700);
+  }
+
   /* ---------- Results ---------- */
   function gridCols(n) { return n <= 4 ? Math.max(1, n) : n <= 6 ? 3 : 4; }
 
@@ -142,6 +221,7 @@
               <span class="winner__check" aria-hidden="true">${ICON_CHECK}</span>
             </article>`).join('')}
           </div>
+          ${confirmCard(d)}
           <div class="results-body">
             <div class="note-card rv"><h3>Pesan dari pengurus</h3><p>${esc(msg)}</p></div>
             <div class="note-card note-card--blue rv" style="--d:.08s"><h3>Putar lagi momennya</h3><p>Mau lihat animasi pengumumannya sekali lagi?</p>${list.length ? '<button type="button" class="btn btn--light" data-replay>Putar ulang animasi</button>' : ''}</div>
@@ -151,6 +231,7 @@
     // reveal-on-scroll for injected content
     const io = new IntersectionObserver((en) => en.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.05 });
     main.querySelectorAll('.rv:not(.in)').forEach((el) => io.observe(el));
+    wireConfirm(d);
     const rp = main.querySelector('[data-replay]');
     if (rp) rp.addEventListener('click', () => playReveal(d, () => {}));
   }
@@ -271,13 +352,36 @@
     ov.setAttribute('role', 'dialog');
     ov.setAttribute('aria-modal', 'true');
     ov.setAttribute('aria-label', 'Animasi pengumuman anggota baru');
-    ov.innerHTML = `<div class="rx-bg"></div><div class="rx-rays"></div><div class="rx-floor"></div><canvas class="rx-canvas"></canvas><div class="rx-flash"></div><div class="rx-stage"></div><button type="button" class="rx-skip">Lewati ›</button>`;
+    ov.innerHTML = `<div class="rx-bg"></div><div class="rx-rays"></div><div class="rx-floor"></div><canvas class="rx-canvas"></canvas><div class="rx-flash"></div><div class="rx-stage"></div><button type="button" class="rx-sound" aria-label="Suara"></button><button type="button" class="rx-skip">Lewati ›</button>`;
     document.body.appendChild(ov);
     document.body.classList.add('reveal-lock');
     const stage = ov.querySelector('.rx-stage');
     const flash = ov.querySelector('.rx-flash');
     const skipBtn = ov.querySelector('.rx-skip');
     const fx = FX(ov.querySelector('.rx-canvas'));
+
+    // Sound toggle. Browsers block audio until the visitor taps, so while it's blocked the
+    // button invites a tap; any tap on the overlay unlocks it from that moment on.
+    const sndBtn = ov.querySelector('.rx-sound');
+    function paintSound(st) {
+      st = st || (window.SFX ? SFX.state() : { supported: false });
+      if (!st.supported) { sndBtn.hidden = true; return; }
+      const blocked = !st.running && !st.muted;
+      sndBtn.classList.toggle('need', blocked);
+      sndBtn.setAttribute('aria-pressed', String(!st.muted && st.running));
+      sndBtn.innerHTML = (st.muted ? ICON_SND_OFF : ICON_SND_ON) + `<span>${blocked ? 'Ketuk untuk suara' : st.muted ? 'Suara mati' : 'Suara nyala'}</span>`;
+    }
+    const offSound = window.SFX ? SFX.onChange(paintSound) : () => {};
+    paintSound();
+    sndBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!window.SFX) return;
+      const st = SFX.state();
+      if (!st.running) { SFX.setMuted(false); SFX.unlock(); }
+      else SFX.setMuted(!st.muted);
+    });
+    ov.addEventListener('pointerdown', () => { if (window.SFX) SFX.unlock(); });
+    S.tryAutoStart();
     const timers = [];
     let skipped = false, finaleDone = false, closed = false;
     const pending = new Set();
@@ -296,7 +400,7 @@
     function doFlash() { flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go'); }
 
     async function typeText(el, text, speed) {
-      for (let i = 1; i <= text.length; i++) { el.textContent = text.slice(0, i); await wait(speed); }
+      for (let i = 1; i <= text.length; i++) { el.textContent = text.slice(0, i); if (text[i - 1] !== ' ') S.blip(i); await wait(speed); }
       el.classList.add('done');
     }
 
@@ -307,12 +411,15 @@
       stage.innerHTML = `<div class="rx-scene">
         <div class="rx-head"><div class="k">SELAMAT KEPADA</div><h2>Anggota Baru <span>HMPSINF26</span></h2></div>
         <div class="rx-grid">${list.map((p, i) => `<div class="rx-card"><span class="n">${pad(i + 1)}</span><span class="t"><strong>${esc(p.name)}</strong><span class="chip">${esc(p.division || 'Anggota Baru')}</span></span></div>`).join('')}</div>
-        <div class="rx-actions"><button type="button" class="btn btn--light" data-close>Lihat hasil lengkap</button><button type="button" class="btn btn--ghost" data-again>Putar ulang</button></div>
+        <div class="rx-actions">${n ? `<button type="button" class="btn btn--light" data-confirm>${ICON_WA}<span>Konfirmasi ke Panitia</span></button><button type="button" class="btn btn--ghost" data-close>Lihat hasil lengkap</button>` : '<button type="button" class="btn btn--light" data-close>Lihat hasil lengkap</button><button type="button" class="btn btn--ghost" data-again>Putar ulang</button>'}</div>
       </div>`;
       cards = Array.from(stage.querySelectorAll('.rx-card'));
       layoutCols();
       stage.querySelector('[data-close]').addEventListener('click', close);
-      stage.querySelector('[data-again]').addEventListener('click', () => { close(true); });
+      const cf = stage.querySelector('[data-confirm]');
+      if (cf) cf.addEventListener('click', () => close('confirm'));
+      const ag = stage.querySelector('[data-again]');
+      if (ag) ag.addEventListener('click', () => { close(true); });
     }
     function layoutCols() {
       const grid = stage.querySelector('.rx-grid');
@@ -327,6 +434,7 @@
 
     async function timeline() {
       requestAnimationFrame(() => ov.classList.add('on'));
+      S.ambience();
       await wait(500);
 
       // 1) Intro
@@ -338,25 +446,31 @@
       </div>`;
       await wait(120);
       stage.querySelector('.rx-logos').style.cssText = 'opacity:1;transform:none';
+      S.whoosh();
       await wait(500);
       await typeText(stage.querySelector('.rx-type'), 'MEMBER ANNOUNCEMENT', 55);
       await wait(250);
       ov.classList.add('grid-on');
       stage.querySelector('.rx-brand').classList.add('in');
       const c0 = center(); fx.burst(c0.x, c0.y, 70, 6);
+      S.impact();
       await wait(1300);
       stage.querySelector('.rx-tag').classList.add('in');
+      S.chime();
       await wait(1700);
 
       // 2) Countdown
+      S.riser(2.85);
       for (const num of [3, 2, 1]) {
         stage.innerHTML = `<div class="rx-scene"><div class="rx-count"><span class="rx-ring"></span><b>${num}</b></div></div>`;
         const c = center(); fx.ring(c.x, c.y, 56, 7);
+        S.count(num);
         await wait(950);
       }
 
       // 3) Flash + names
       doFlash();
+      S.hit();
       ov.classList.add('lit');
       buildNames();
       const c1 = center(); fx.burst(c1.x, c1.y, 180, 11); fx.ring(c1.x, c1.y, 80, 10);
@@ -377,6 +491,7 @@
         ], { duration: 650, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'forwards' });
         const c = center();
         fx.burst(c.x, c.y, 110, 9);
+        S.sparkle(i);
         if (i === n - 1) fx.ring(c.x, c.y, 64, 9);
         try { await wait(1350); } catch (e) { spot.remove(); throw e; }
 
@@ -390,7 +505,8 @@
           { transform: 'translate(-50%, -50%) scale(1)', opacity: 1 },
           { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(${s})`, opacity: 0 }
         ], { duration: 620, easing: 'cubic-bezier(.65,0,.25,1)', fill: 'forwards' });
-        later(() => { slot.classList.add('show'); fx.burst(sr.left + sr.width / 2, sr.top + sr.height / 2, 26, 4); }, 380);
+        S.swoosh();
+        later(() => { slot.classList.add('show'); S.pop(i); fx.burst(sr.left + sr.width / 2, sr.top + sr.height / 2, 26, 4); }, 380);
         later(() => spot.remove(), 640);
         await wait(700);
       }
@@ -417,6 +533,9 @@
       later(() => bito.classList.add('in'), 250);
       later(() => { const b = bito.querySelector('.bot'); if (b) { b.classList.remove('is-cheer'); b.classList.add('is-waving'); } }, 3200);
 
+      // Sound ends here: one short pop-up, then the hum fades out; fireworks stay silent.
+      S.popup();
+      S.end(1.4);
       // Fireworks + confetti
       if (!reduceMotion) {
         fx.cannon(true, fx.w < 640 ? 90 : 160);
@@ -438,6 +557,7 @@
       skipped = true;
       pending.forEach((c) => c());
       pending.clear();
+      S.cut();
       finale();
     }
     skipBtn.addEventListener('click', skip);
@@ -451,6 +571,8 @@
       pending.forEach((c) => c());
       timers.forEach((t) => { clearTimeout(t); clearInterval(t); });
       ov.classList.add('out');
+      S.stop();
+      offSound();
       document.removeEventListener('keydown', onKey);
       window.removeEventListener('resize', layoutCols);
       setTimeout(() => {
@@ -459,6 +581,7 @@
         playing = false;
         window.scrollTo({ top: 0 });
         if (replay === true) playReveal(d, onSeen);
+        else if (replay === 'confirm') goConfirm();
       }, 700);
     }
 

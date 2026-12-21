@@ -22,6 +22,8 @@ export function defaultState() {
     revealAt: null,
     enabled: false,
     message: '',
+    waNumber: '',
+    waName: '',
     revealVersion: 1,
     updatedAt: Date.now()
   };
@@ -35,6 +37,8 @@ function normalize(s) {
     revealAt: s.revealAt || null,
     enabled: !!s.enabled,
     message: typeof s.message === 'string' ? s.message : '',
+    waNumber: typeof s.waNumber === 'string' ? s.waNumber : '',
+    waName: typeof s.waName === 'string' ? s.waName : '',
     revealVersion: Number(s.revealVersion) || 1,
     updatedAt: s.updatedAt || Date.now()
   };

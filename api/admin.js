@@ -46,6 +46,16 @@ export default async function handler(req, res) {
   }
 }
 
+// '0812-3456 789' / '+62 812…' / '62812…' -> '62812…'; '' clears it; null = invalid
+function normalizeWa(v) {
+  let d = String(v == null ? '' : v).replace(/[^\d+]/g, '');
+  if (!d) return '';
+  d = d.replace(/^\+/, '');
+  if (d.startsWith('0')) d = '62' + d.slice(1);
+  else if (d.startsWith('8')) d = '62' + d;
+  return /^\d{9,15}$/.test(d) ? d : null;
+}
+
 function applyOp(s, b, lenient) {
   const fail = (status, error) => (lenient ? null : { status, error });
   const find = (id) => s.candidates.find((c) => c.id === id);
@@ -95,6 +105,12 @@ function applyOp(s, b, lenient) {
       }
       if (b.enabled !== undefined) s.enabled = !!b.enabled;
       if (b.message !== undefined) s.message = String(b.message).slice(0, 1200);
+      if (b.waNumber !== undefined) {
+        const wa = normalizeWa(b.waNumber);
+        if (wa === null) return fail(400, 'Nomor WhatsApp tidak valid. Contoh: 0812xxxxxxxx atau +62812xxxxxxxx.');
+        s.waNumber = wa;
+      }
+      if (b.waName !== undefined) s.waName = clean(b.waName, 60);
       return null;
     }
     case 'replay':

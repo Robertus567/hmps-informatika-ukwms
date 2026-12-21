@@ -96,10 +96,10 @@
   if (root && filters) {
     root.innerHTML = DIVISIONS.map((d, i) => {
       const list = MEMBERS.filter((m) => m.div === d.id);
-      const first = d.name.charAt(0), rest = d.name.slice(1);
-      const head = `<header class="group-head rv">
-          <span class="group-head__num">${String(i + 1).padStart(2, '0')}</span>
-          <h2 id="h-${d.id}"><small>${list.length} PENGURUS</small><span class="px">${esc(first)}</span>${esc(rest)}</h2>
+      // Light, centred division header
+      const tile = `<header class="div-head rv">
+          <span class="div-head__kicker">${String(i + 1).padStart(2, '0')} <i></i> ${list.length} PENGURUS</span>
+          <h2 id="h-${d.id}">${esc(d.name)}</h2>
           <p>${esc(d.desc)}</p>
         </header>`;
       let body;
@@ -117,10 +117,11 @@
           </article>
           <div class="bph__side">${others.map((m, k) => pcard(m, k + 1)).join('')}</div>
         </div>`;
-      } else {
-        body = `<div class="pgrid">${list.map(pcard).join('')}</div>`;
+        return `<section class="team-group" id="${d.id}" data-group="${d.id}" aria-labelledby="h-${d.id}">${tile}${body}</section>`;
       }
-      return `<section class="team-group" id="${d.id}" data-group="${d.id}" aria-labelledby="h-${d.id}">${head}${body}</section>`;
+      return `<section class="team-group team-group--row" id="${d.id}" data-group="${d.id}" aria-labelledby="h-${d.id}">
+          ${tile}<div class="div-cards">${list.map(pcard).join('')}</div>
+        </section>`;
     }).join('');
 
     const all = [{ id: 'all', short: 'Semua', n: MEMBERS.length }].concat(DIVISIONS.map((d) => ({ id: d.id, short: d.short, n: MEMBERS.filter((m) => m.div === d.id).length })));

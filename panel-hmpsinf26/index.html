@@ -114,6 +114,8 @@
               <div class="field"><label for="reveal-at">Tanggal &amp; jam dibuka (WIB)</label><input class="input" id="reveal-at" type="datetime-local" step="60"></div>
               <label class="switch"><input type="checkbox" id="enabled"><span class="switch__track"></span><span>Aktifkan jadwal pengumuman</span></label>
               <div class="field"><label for="message">Pesan untuk pengunjung (opsional)</label><textarea class="textarea" id="message" maxlength="1200" placeholder="Contoh: Untuk yang lolos, cek grup WhatsApp angkatan untuk info pelantikan."></textarea><small>Tampil di halaman hasil setelah animasi.</small></div>
+              <div class="field"><label for="wa-number">Nomor WhatsApp panitia untuk konfirmasi</label><input class="input" id="wa-number" type="tel" inputmode="tel" maxlength="20" placeholder="Contoh: 0812 3456 7890"><small>Anggota yang lolos bisa menekan tombol “Konfirmasi ke Panitia” dan langsung chat ke nomor ini. Kosongkan untuk menyembunyikan tombolnya.</small></div>
+              <div class="field"><label for="wa-name">Nama kontak panitia (opsional)</label><input class="input" id="wa-name" type="text" maxlength="60" placeholder="Contoh: Jevinca (Sekretaris)"><small>Dipakai di sapaan pesan WhatsApp, mis. “Halo Kak Jevinca”.</small></div>
               <button class="btn" type="submit">Simpan jadwal</button>
             </form>
           </section>
